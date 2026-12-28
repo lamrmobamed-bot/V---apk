@@ -1,0 +1,28 @@
+name: APK
+on: [workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: unzip -o zady-android*.zip -d app
+      - run: |
+          cd app
+          npm install
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          for P in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION USE_EXACT_ALARM POST_NOTIFICATIONS; do
+            sed -i "s#</manifest>#<uses-permission android:name=\"android.permission.$P\" /></manifest>#" $M
+          done
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: |
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk nabd.apk
+          gh release create "v${{ github.run_number }}" nabd.apk --title "v${{ github.run_number }}" --notes "APK"
+        env:
+          GH_TOKEN: ${{ github.toke
